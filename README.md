@@ -52,6 +52,60 @@ bin/serve.sh
 
 Go to [the website homepage](http://localhost:8080).
 
+## Development tooling
+
+Webmin includes configuration for PHP formatting, static analysis, automated testing, and JavaScript and Mustache formatting.
+
+PHP 8.4 or later is required. Node.js and npm are optional and are only required for front-end development tooling.
+
+### VS Code
+
+The repository includes recommended extensions and workspace settings for:
+
+- PHP CS Fixer
+- PHPStan
+- Mustache language support
+- Prettier
+- SQLite
+- EditorConfig
+
+Formatting on save is enabled for PHP, JavaScript and Mustache files.
+
+### Install development dependencies
+
+```bash
+composer install
+npm ci
+```
+
+### PHP
+
+PHP code follows the PSR-12 coding standard.
+
+| Command | Purpose |
+|---|---|
+| `composer format` | Format PHP code |
+| `composer format-check` | Check PHP formatting without modifying files |
+| `composer analyse` | Run PHPStan static analysis |
+| `composer test` | Run PHPUnit tests |
+
+### JavaScript and Mustache
+
+| Command | Purpose |
+|---|---|
+| `npm run format` | Format JavaScript and Mustache files |
+| `npm run format-check` | Check formatting without modifying files |
+
+### Before committing
+
+```bash
+composer format-check
+composer analyse
+npm run format-check
+```
+
+Run `composer test` when automated tests are available.
+
 ## Examples
 
 Simple example pages have been included to show how bits of the framework can be used.
