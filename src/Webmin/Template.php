@@ -37,8 +37,7 @@ class Template
                 'escape' => $escape,
             ]);
             return;
-            }
-        catch (\Error $e) {
+        } catch (\Error $e) {
             throw new \Exception($e->getMessage());
         }
     }

@@ -4,8 +4,8 @@ namespace Webmin;
 
 use Database;
 
-class User {
-
+class User
+{
     public $username = '';
     public $usernameErr = '';
     public $email = '';
@@ -14,7 +14,8 @@ class User {
     public $passwordErr = '';
 
     private $db;
-    public function __construct($db = null) {
+    public function __construct($db = null)
+    {
         if ($db) {
             $this->db = $db;
         }

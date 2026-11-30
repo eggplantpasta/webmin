@@ -2,7 +2,8 @@
 
 namespace Webmin;
 
-class Alien {
+class Alien
+{
     public static function getAlien(): string
     {
         return '👾';
