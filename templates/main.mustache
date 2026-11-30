@@ -1,12 +1,12 @@
-{{< partials/main-layout }}
+{{< partials/main-layout}}
 
-{{$ title }}{{ content.title }}{{/ title }}
+    {{$title}}{{ content.title }}{{/title}}
 
-{{$ content }}
-<main class="container">
-    <h2>{{ content.heading }}</h2>
-    <p>{{ content.content }}</p>
-</main>
-{{/ content }}
+    {{$content}}
+        <main class="container">
+            <h2>{{ content.heading }}</h2>
+            <p>{{ content.content }}</p>
+        </main>
+    {{/content}}
 
-{{/ partials/main-layout }}
+{{/partials/main-layout}}
