@@ -1,8 +1,11 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\Template;
 
-$tpl = new Template($config['template']);
+$tpl = $app->template;
+
 $data['content'] = [
            'title' => 'Hello World',
            'heading' => 'Hello World!',

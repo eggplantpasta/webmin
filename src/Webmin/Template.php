@@ -2,63 +2,64 @@
 
 namespace Webmin;
 
-use Mustache;
+use Psr\Log\LoggerInterface;
 
-/**
- * Simple wrapper around Mustache template engine.
- */
 class Template
 {
-    /** @var object Underlying Mustache engine instance */
-    private $engine;
+    private \Mustache\Engine $engine;
+    private ?LoggerInterface $logger;
+    private array $globals;
 
-    /**
-     * Constructor
-     *
-     * Options:
-     *  - template_dir: path to templates directory
-     *  - cache_dir: path to mustache cache (optional)
-     *  - escape: escape callable name (default: 'htmlspecialchars')
-     *
-     * @param array $options
-     * @throws \Exception
-     */
-    public function __construct(array $options = [])
-    {
+    public function __construct(
+        array $options = [],
+        ?LoggerInterface $logger = null,
+        array $globals = []
+    ) {
+        $this->logger = $logger;
+        $this->globals = $globals;
+
         $templateDir = $options['dir'];
-        $cacheDir    = $options['cache_dir'] ?? null;
-        $escape      = $options['escape'] ?? 'htmlspecialchars';
+        $cacheDir = $options['cache_dir'] ?? null;
+        $escape = $options['escape'] ?? static fn ($value) =>
+            htmlspecialchars(
+                (string)$value,
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            );
+
         try {
-            $loader = new \Mustache\Loader\FilesystemLoader($templateDir, ['extension' => '.mustache']);
+            $loader = new \Mustache\Loader\FilesystemLoader(
+                $templateDir,
+                ['extension' => '.mustache']
+            );
 
             $this->engine = new \Mustache\Engine([
                 'loader' => $loader,
-                'cache'  => ($cacheDir && is_dir($cacheDir)) ? $cacheDir : null,
+                'partials_loader' => $loader,
+                'cache' => ($cacheDir && is_dir($cacheDir)) ? $cacheDir : null,
                 'escape' => $escape,
+                'pragmas' => [\Mustache\Engine::PRAGMA_FILTERS],
+                'helpers' => [
+                    'count' => function ($value) {
+                        return is_countable($value) ? count($value) : 0;
+                    },
+                ],
             ]);
-            return;
+
         } catch (\Error $e) {
+            $this->logger?->error(
+                'Failed to initialize Mustache engine: ' . $e->getMessage()
+            );
+
             throw new \Exception($e->getMessage());
         }
     }
 
-    /**
-     * Render a template file by name (without extension).
-     * @param string $name
-     * @param array $data
-     * @return string
-     */
     public function render(string $name, array $data = []): string
     {
-        return $this->engine->render($name, $data);
-    }
-
-    /**
-     * Return the underlying engine instance (for advanced use).
-     * @return object
-     */
-    public function getEngine()
-    {
-        return $this->engine;
+        return $this->engine->render(
+            $name,
+            array_replace_recursive($this->globals, $data)
+        );
     }
 }

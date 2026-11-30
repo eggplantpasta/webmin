@@ -1,5 +1,7 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\Template;
 use Webmin\User;
 use Webmin\Database;
@@ -11,7 +13,7 @@ if ($user->isLoggedIn()) {
     exit();
 }
 
-$tpl = new Template($config['template']);
+$tpl = $app->template;
 
 
 $data = ['form' => [
@@ -20,7 +22,7 @@ $data = ['form' => [
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $db = new Database($config['database']['dsn']);
+    $db = $app->db;
     $user = new User($db);
 
     // Process form submission

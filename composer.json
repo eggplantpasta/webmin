@@ -3,7 +3,8 @@
         "php": ">=8.4",
         "ext-pdo": "*",
         "ext-pdo_sqlite": "*",
-        "mustache/mustache": "^3.0"
+        "mustache/mustache": "^3.0",
+        "monolog/monolog": "^3.10"
     },
     "autoload": {
         "psr-4": {

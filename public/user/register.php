@@ -1,5 +1,7 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\Template;
 use Webmin\User;
 use Webmin\Database;
@@ -11,7 +13,7 @@ if ($user->isLoggedIn()) {
     exit();
 }
 
-$tpl = new Template($config['template']);
+$tpl = $app->template;
 
 $data = ['form' => [
     'action' => htmlspecialchars($_SERVER["PHP_SELF"])],
@@ -19,7 +21,7 @@ $data = ['form' => [
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $db = new Database($config['database']['dsn']);
+    $db = $app->db;
     $user = new User($db);
 
     // Process form submission
@@ -46,7 +48,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ]);
 
     // If no errors, proceed with registration logic (e.g., save to database)
-    if (empty($user->usernameErr) && empty($user->emailErr) && empty($user->passwordErr) && empty($user->confirmPasswordErr)) {
+    if (empty($user->usernameErr) && empty($user->emailErr) && empty($user->passwordErr)) {
         $user->register();
         // Redirect to login page or another page after successful registration
         header("Location: /user/login.php");

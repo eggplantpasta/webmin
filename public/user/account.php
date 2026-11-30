@@ -1,5 +1,7 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\Template;
 use Webmin\User;
 
@@ -10,7 +12,8 @@ if (!$user->isLoggedIn()) {
     exit();
 }
 
-$tpl = new Template($config['template']);
+$tpl = $app->template;
+
 $data['user'] = $user->getSessionUser();
 
 echo $tpl->render('user/account', $data);

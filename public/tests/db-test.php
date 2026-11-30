@@ -1,10 +1,12 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\Database;
 
 try {
     // Initialize the Database class with the SQLite DSN
-    $db = new Database($config['database']['dsn']);
+    $db = $app->db;
 
     // Define the SQL query
     $sql = 'SELECT * FROM users';

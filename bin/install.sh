@@ -1,7 +1,11 @@
 #!/bin/bash
+set -e
 
 # Set the PHP_ROOT environment variable to the root level of git repo
 export ROOT_DIR=$(git rev-parse --show-toplevel)
+
+mkdir -p "${ROOT_DIR}/var/log"
+mkdir -p "${ROOT_DIR}/var/cache/mustache"
 
 # create config.ini and php.ini files from the examples
 cd ${ROOT_DIR}/config

@@ -1,5 +1,7 @@
 <?php
 
+$app = require_once __DIR__ . '/../../src/bootstrap.php';
+
 use Webmin\User;
 
 $user = new User();
