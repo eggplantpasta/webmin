@@ -14,5 +14,9 @@
     "phpstan.enabled": true,
     "phpstan.binPath": "${workspaceFolder}/vendor/bin/phpstan",
     "phpstan.configFile": "phpstan.neon",
-    "prettier.requireConfig": true
+    "prettier.requireConfig": true,
+    "prettier.documentSelectors": ["**/*.mustache"],
+    "files.associations": {
+        "*.mustache": "mustache"
+    }
 }
