@@ -2,7 +2,7 @@
 
 namespace Webmin;
 
-use Database;
+use Psr\Log\LoggerInterface;
 
 class User
 {
@@ -12,22 +12,25 @@ class User
     public $emailErr = '';
     public $password = '';
     public $passwordErr = '';
+    public $loginErr = '';
+    public $accountErr = '';
 
-    private $db;
-    public function __construct($db = null)
-    {
-        if ($db) {
-            $this->db = $db;
-        }
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+    private Database $db;
+    private LoggerInterface $logger;
+
+    public function __construct(
+        Database $db,
+        LoggerInterface $logger
+    ) {
+        $this->db = $db;
+        $this->logger = $logger;
     }
 
-    public function validateUsername(): bool
+    public function validateUsername(?int $userId = null): bool
     {
+        $this->usernameErr = '';
 
-        if (empty(trim($this->username)) || is_null($this->username)) {
+        if (empty(trim($this->username))) {
             $this->usernameErr = 'Username cannot be empty.';
         } elseif (strlen($this->username) < 3 || strlen($this->username) > 20) {
             $this->usernameErr = 'Username must be between 3 and 20 characters.';
@@ -35,11 +38,23 @@ class User
             $this->usernameErr = 'Username can only contain letters, numbers, and underscores.';
         }
 
-        if ($this->db) {  // Only check DB if $db is provided
-            $sql = "SELECT user_id FROM users WHERE username = :username";
-            $results = $this->db->query($sql, ['username' => $this->username]);
+        if (empty($this->usernameErr)) {
+            $sql = '
+                select user_id
+                from users
+                where username = :username
+            ';
 
-            if (!empty($results)) {
+            $params = ['username' => $this->username];
+
+            if ($userId !== null) {
+                $sql .= " and user_id != :user_id";
+                $params['user_id'] = $userId;
+            }
+
+            $result = $this->db->queryOne($sql, $params);
+
+            if ($result !== null) {
                 $this->usernameErr = 'That username is already taken.';
             }
         }
@@ -47,12 +62,30 @@ class User
         return empty($this->usernameErr);
     }
 
-    public function validateEmail(): bool
+    public function validateEmail(?int $userId = null): bool
     {
+        $this->emailErr = '';
+
         if (empty(trim($this->email)) || is_null($this->email)) {
             $this->emailErr = 'Email cannot be empty.';
         } elseif (!filter_var($this->email, FILTER_VALIDATE_EMAIL)) {
             $this->emailErr = 'Invalid email format.';
+        }
+
+        if (empty($this->emailErr)) {
+            $sql = 'select user_id from users where email = :email';
+            $params = ['email' => $this->email];
+
+            if ($userId !== null) {
+                $sql .= " and user_id != :user_id";
+                $params['user_id'] = $userId;
+            }
+
+            $result = $this->db->queryOne($sql, $params);
+
+            if ($result !== null) {
+                $this->emailErr = 'That email address is already registered.';
+            }
         }
 
         return empty($this->emailErr);
@@ -60,6 +93,8 @@ class User
 
     public function validatePassword(): bool
     {
+        $this->passwordErr = '';
+
         if (empty($this->password)) {
             $this->passwordErr = 'Password cannot be empty.';
         } elseif (strlen($this->password) < 8) {
@@ -69,10 +104,27 @@ class User
         return empty($this->passwordErr);
     }
 
+    public function generateTemporaryPassword(): string
+    {
+        $consonants = 'bcdfghjkmnpqrstvwxyz';
+        $vowels = 'aeiou';
+        $digits = '23456789';
+
+        return
+            $consonants[random_int(0, strlen($consonants) - 1)]
+            . $vowels[random_int(0, strlen($vowels) - 1)]
+            . $consonants[random_int(0, strlen($consonants) - 1)]
+            . $consonants[random_int(0, strlen($consonants) - 1)]
+            . $vowels[random_int(0, strlen($vowels) - 1)]
+            . $consonants[random_int(0, strlen($consonants) - 1)]
+            . $digits[random_int(0, strlen($digits) - 1)]
+            . $digits[random_int(0, strlen($digits) - 1)];
+    }
+
     public function validateLogin(): bool
     {
         if (empty(trim($this->username)) || is_null($this->username)) {
-            $this->usernameErr = 'Username cannot be empty.';
+            $this->usernameErr = 'Username or email cannot be empty.';
         }
 
         if (empty($this->password)) {
@@ -82,85 +134,460 @@ class User
         return empty($this->usernameErr) && empty($this->passwordErr);
     }
 
-    public function register(): bool
+    public function register(bool $autoApprove = false): ?int
     {
-        if (!$this->db) {
-            throw new \Exception('Database connection required for registration.');
+        try {
+            $this->db->execute(
+                '
+                    insert into users (
+                        username,
+                        email,
+                        password,
+                        approved_at
+                    )
+                    values (
+                        :username,
+                        :email,
+                        :password,
+                        case when :auto_approve = 1
+                            then current_timestamp
+                            else null
+                        end
+                    )
+                ',
+                [
+                    ':username' => $this->username,
+                    ':email' => $this->email,
+                    ':password' => password_hash(
+                        $this->password,
+                        PASSWORD_DEFAULT
+                    ),
+                    ':auto_approve' => $autoApprove ? 1 : 0,
+                ]
+            );
+
+            $userId = (int)$this->db
+                ->getConnection()
+                ->lastInsertId();
+
+            return $userId;
+        } catch (\PDOException $e) {
+
+            $message = $e->getMessage();
+
+            if (str_contains($message, 'users.username')) {
+                $this->usernameErr = 'That username is already taken.';
+            } elseif (str_contains($message, 'users.email')) {
+                $this->emailErr = 'That email address is already registered.';
+            }
+
+            return null;
+        }
+    }
+
+    public function updateAccount(
+        int $userId,
+        ?string $username = null,
+        ?string $email = null,
+        ?string $password = null,
+        bool $mustChangePassword = false
+    ): bool {
+        $fields = [];
+        $params = ['user_id' => $userId];
+
+        if ($username !== null) {
+            $fields[] = 'username = :username';
+            $params['username'] = $username;
         }
 
-        $sql = "INSERT INTO users (username, email, password) VALUES (:username, :email, :password)";
-        $params = [
-            'username' => $this->username,
-            'email' => $this->email,
-            'password' => password_hash($this->password, PASSWORD_DEFAULT),
-        ];
+        if ($email !== null) {
+            $fields[] = 'email = :email';
+            $params['email'] = $email;
+        }
+
+        if ($password !== null) {
+            $fields[] = 'password = :password';
+            $fields[] = 'session_version = session_version + 1';
+            $fields[] = 'must_change_password = :must_change_password';
+
+            $params['password'] = password_hash($password, PASSWORD_DEFAULT);
+            $params['must_change_password'] = $mustChangePassword ? 1 : 0;
+        }
+
+        if (empty($fields)) {
+            return true;
+        }
+
+        $sql = 'update users set '
+            . implode(', ', $fields)
+            . ' where user_id = :user_id';
 
         try {
-            $this->db->query($sql, $params);
+            $this->db->execute($sql, $params);
             return true;
         } catch (\PDOException $e) {
+            $message = $e->getMessage();
+
+            if (str_contains($message, 'users.username')) {
+                $this->usernameErr = 'That username is already taken.';
+            } elseif (str_contains($message, 'users.email')) {
+                $this->emailErr = 'That email address is already registered.';
+            }
+
+            $this->accountErr = 'Unable to update your account. Please try again.';
+
+            $this->logger->error(
+                'Account update failed for user ID: ' . $userId . '. ' . $message
+            );
+
             return false;
         }
-    }
-
-    public function updatePassword($userId, $password): bool
-    {
-        if (!$this->db) {
-            throw new \Exception('Database connection required for updating password.');
-        }
-
-        $sql = "UPDATE users SET password = :password WHERE user_id = :user_id";
-        $params = [
-            'password' => password_hash($password, PASSWORD_DEFAULT),
-            'user_id' => $userId,
-        ];
-
-        try {
-            $this->db->query($sql, $params);
-            return true;
-        } catch (\PDOException $e) {
-            return false;
-        }
-    }
-
-    public function isLoggedIn(): bool
-    {
-        // Check session or cookie here as needed
-        return isset($_SESSION['user']);
-    }
-
-    public function logout(): void
-    {
-        // Clear session or cookie here as needed
-        session_unset();
-        session_destroy();
     }
 
     public function login(): bool
     {
-        if (!$this->db) {
-            throw new \Exception('Database connection required for login.');
+        $this->loginErr = '';
+
+        $sql = '
+            select
+                user_id,
+                username,
+                email,
+                password,
+                session_version,
+                must_change_password,
+                admin,
+                approved_at,
+                disabled_at,
+                created_at
+            from users
+            where username = :username
+            or email = :username
+        ';
+
+        $user = $this->db->queryOne($sql, [
+            'username' => $this->username
+        ]);
+
+        if ($user === null) {
+            $this->logger->warning(
+                "Login attempt with non-existent user: " . $this->username
+            );
+
+            $this->loginErr = 'Invalid username or password.';
+            return false;
         }
 
-        $sql = "SELECT * FROM users WHERE username = :username or email = :username";
-        $results = $this->db->query($sql, ['username' => $this->username]);
+        if (!password_verify($this->password, $user['password'])) {
+            $this->logger->warning(
+                "Login attempt with incorrect password for user: " . $this->username
+            );
 
-        if (!empty($results)) {
-            $hashedPassword = $results[0]['password'];
-            if (password_verify($this->password, $hashedPassword)) {
-                $results[0]['password'] = null;  // Clear password for security
-                // Set session and cookie
-                $_SESSION['user'] = $results[0];
-
-                return true;
-            }
+            $this->loginErr = 'Invalid username or password.';
+            return false;
         }
 
-        return false;
+        if (empty($user['approved_at'])) {
+            $this->logger->info(
+                "Login attempt for unapproved user: " . $this->username
+            );
+
+            $this->loginErr = 'Your account is awaiting approval.';
+            return false;
+        }
+
+        if (!empty($user['disabled_at'])) {
+            $this->logger->info(
+                "Login attempt for disabled user: " . $this->username
+            );
+
+            $this->loginErr = 'Your account has been disabled.';
+            return false;
+        }
+
+        unset($user['password']);
+
+        session_regenerate_id(true);
+
+        $_SESSION['user'] = $user;
+
+        $this->logger->info(
+            "User logged in successfully: " . $this->username
+        );
+
+        return true;
     }
 
-    public function getSessionUser(): array
+    public function getUsers(): array
     {
-        return $_SESSION['user'] ?? [];
+        $sql = '
+            select
+                user_id,
+                username,
+                email,
+                admin,
+                approved_at,
+                disabled_at,
+                created_at
+            from users
+            order by created_at desc
+        ';
+
+        return $this->db->query($sql);
     }
+
+    public function approve(int $userId): bool
+    {
+        $sql = '
+            update users
+            set approved_at = current_timestamp,
+                disabled_at = null
+            where user_id = :user_id
+            and approved_at is null
+        ';
+
+        try {
+            $this->db->execute($sql, [
+                'user_id' => $userId,
+            ]);
+
+            $this->logger->info(
+                'User approved.',
+                ['user_id' => $userId]
+            );
+
+            return true;
+        } catch (\PDOException $e) {
+            $this->logger->error(
+                'User approval failed: ' . $e->getMessage(),
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+    }
+
+    public function disable(int $userId): bool
+    {
+        if ($this->isLastActiveAdmin($userId)) {
+            $this->logger->warning(
+                'Attempt to disable final active administrator.',
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+
+        $sql = '
+            update users
+            set disabled_at = current_timestamp
+            where user_id = :user_id
+            and approved_at is not null
+            and disabled_at is null
+        ';
+
+        try {
+            $this->db->execute($sql, [
+                'user_id' => $userId,
+            ]);
+
+            $this->logger->info(
+                'User disabled.',
+                ['user_id' => $userId]
+            );
+
+            return true;
+        } catch (\PDOException $e) {
+            $this->logger->error(
+                'User disable failed: ' . $e->getMessage(),
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+    }
+
+    public function enable(int $userId): bool
+    {
+        $sql = '
+            update users
+            set disabled_at = null
+            where user_id = :user_id
+            and approved_at is not null
+            and disabled_at is not null
+        ';
+
+        try {
+            $this->db->execute($sql, [
+                'user_id' => $userId,
+            ]);
+
+            $this->logger->info(
+                'User enabled.',
+                ['user_id' => $userId]
+            );
+
+            return true;
+        } catch (\PDOException $e) {
+            $this->logger->error(
+                'User enable failed: ' . $e->getMessage(),
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+    }
+
+    public function setAdmin(int $userId, bool $admin): bool
+    {
+        if (!$admin && $this->isLastActiveAdmin($userId)) {
+            $this->logger->warning(
+                'Attempt to demote final active administrator.',
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+
+        $sql = '
+            update users
+            set admin = :admin
+            where user_id = :user_id
+            and approved_at is not null
+            and disabled_at is null
+        ';
+
+        try {
+            $this->db->execute($sql, [
+                'admin' => $admin ? 1 : 0,
+                'user_id' => $userId,
+            ]);
+
+            $this->logger->info(
+                'User administrator status changed.',
+                [
+                    'user_id' => $userId,
+                    'admin' => $admin,
+                ]
+            );
+
+            return true;
+        } catch (\PDOException $e) {
+            $this->logger->error(
+                'Administrator status update failed: ' . $e->getMessage(),
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+    }
+
+    public function isLastActiveAdmin(int $userId): bool
+    {
+        $sql = '
+            select count(*) as admin_count
+            from users
+            where admin = 1
+            and approved_at is not null
+            and disabled_at is null
+        ';
+
+        $result = $this->db->queryOne($sql);
+
+        if ((int)$result['admin_count'] !== 1) {
+            return false;
+        }
+
+        $sql = '
+            select user_id
+            from users
+            where user_id = :user_id
+            and admin = 1
+            and approved_at is not null
+            and disabled_at is null
+        ';
+
+        return $this->db->queryOne(
+            $sql,
+            ['user_id' => $userId]
+        ) !== null;
+    }
+
+    public function deleteUser(int $userId): bool
+    {
+        if ($this->isLastActiveAdmin($userId)) {
+            $this->logger->warning(
+                'Attempt to delete final active administrator.',
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+
+        try {
+            $rows = $this->db->execute(
+                'delete from users where user_id = :user_id',
+                ['user_id' => $userId]
+            );
+
+            if ($rows !== 1) {
+                return false;
+            }
+
+            $this->logger->info(
+                'User deleted.',
+                ['user_id' => $userId]
+            );
+
+            return true;
+        } catch (\PDOException $e) {
+            $this->logger->error(
+                'User deletion failed: ' . $e->getMessage(),
+                ['user_id' => $userId]
+            );
+
+            return false;
+        }
+    }
+
+    public function deleteExpiredPendingUsers(int $expiryDays): int
+    {
+        if ($expiryDays < 1) {
+            throw new \InvalidArgumentException(
+                'Pending user expiry must be at least 1 day.'
+            );
+        }
+
+        $sql = '
+            delete from users
+            where approved_at is null
+            and created_at < datetime(\'now\', :expiry)
+        ';
+
+        return $this->db->execute($sql, [
+            'expiry' => "-{$expiryDays} days",
+        ]);
+    }
+
+    public function getUserById(int $userId): ?array
+    {
+        return $this->db->queryOne(
+            '
+            select
+                user_id,
+                username,
+                email,
+                session_version,
+                must_change_password,
+                admin,
+                approved_at,
+                disabled_at,
+                created_at
+            from users
+            where user_id = :user_id
+        ',
+            [':user_id' => $userId]
+        );
+    }
+
 }

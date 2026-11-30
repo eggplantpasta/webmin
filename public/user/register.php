@@ -1,33 +1,33 @@
 <?php
 
+use Webmin\User;
+use Webmin\Session;
+use Webmin\Csrf;
+
 $app = require_once __DIR__ . '/../../src/bootstrap.php';
 
-use Webmin\Template;
-use Webmin\User;
-use Webmin\Database;
-
-// redirect to account page if already logged in
-$user = new User();
-if ($user->isLoggedIn()) {
-    header("Location: /user/account.php");
+// redirect to home page if already logged in
+$session = new Session();
+if ($session->isLoggedIn()) {
+    header('Location: /index.php');
     exit();
 }
 
-$tpl = $app->template;
+$data['form']['action'] = htmlspecialchars($_SERVER["PHP_SELF"]);
 
-$data = ['form' => [
-    'action' => htmlspecialchars($_SERVER["PHP_SELF"])],
-];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        exit('Invalid CSRF token.');
+    }
 
-    $db = $app->db;
-    $user = new User($db);
+    $user = new User($app->db, $app->logger);
 
     // Process form submission
     $user->username = trim($_POST['username'] ?? '');
-    $user->email = trim($_POST['email'] ?? '');
-    $user->password = trim($_POST['password'] ?? '');
+    $user->email = strtolower(trim($_POST['email'] ?? ''));
+    $user->password = $_POST['password'] ?? '';
 
     // Validate inputs
     $user->validateUsername();
@@ -35,25 +35,32 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $user->validatePassword();
 
     // return form data and errors to template
-    $data['form'] = array_merge($data['form'], [
-        'username' => $user->username,
-        'usernameErr' => $user->usernameErr,
-        'usernameInvalid' => !empty($user->usernameErr) ? 'true' : 'false',
-        'email' => $user->email,
-        'emailErr' => $user->emailErr,
-        'emailInvalid' => !empty($user->emailErr) ? 'true' : 'false',
-        'password' => $user->password,
-        'passwordErr' => $user->passwordErr,
-        'passwordInvalid' => !empty($user->passwordErr) ? 'true' : 'false',
-    ]);
+    $data['form']['username'] = $user->username;
+    $data['form']['usernameErr'] = $user->usernameErr;
+    $data['form']['usernameInvalid'] = !empty($user->usernameErr) ? 'true' : 'false';
+    $data['form']['email'] = $user->email;
+    $data['form']['emailErr'] = $user->emailErr;
+    $data['form']['emailInvalid'] = !empty($user->emailErr) ? 'true' : 'false';
+    $data['form']['passwordErr'] = $user->passwordErr;
+    $data['form']['passwordInvalid'] = !empty($user->passwordErr) ? 'true' : 'false';
 
     // If no errors, proceed with registration logic (e.g., save to database)
     if (empty($user->usernameErr) && empty($user->emailErr) && empty($user->passwordErr)) {
-        $user->register();
-        // Redirect to login page or another page after successful registration
-        header("Location: /user/login.php");
-        exit();
+        $userId = $user->register(autoApprove: true);
+
+        if ($userId !== null) {
+            header('Location: /user/login.php');
+            exit();
+        }
+
+        $data['form']['accountErr'] = 'Unable to register your account.';
+
+        $data['form']['usernameErr'] = $user->usernameErr;
+        $data['form']['usernameInvalid'] = !empty($user->usernameErr) ? 'true' : 'false';
+        $data['form']['emailErr'] = $user->emailErr;
+        $data['form']['emailInvalid'] = !empty($user->emailErr) ? 'true' : 'false';
     }
 }
 
-echo $tpl->render('user/register', $data);
+$data['form']['csrfToken'] = Csrf::token();
+echo $app->template->render('user/register', $data);

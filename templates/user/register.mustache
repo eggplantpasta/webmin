@@ -1,11 +1,13 @@
 {{< user/user-layout}}
 
-    {{$title}}Registration{{/title}}
+    {{$title}}{{ app.name }} • Register{{/title}}
 
     {{$content}}
         <form action="{{ form.action }}" method="post" novalidate>
-            <h2>New Account</h2>
-            <p>Please fill in this form to create an account.</p>
+            <h1>Register</h1>
+            {{#form.accountErr}}
+                <p role="alert">{{ form.accountErr }}</p>
+            {{/form.accountErr}}
             <fieldset>
                 <label>
                     User name
@@ -13,25 +15,34 @@
                         aria-invalid="{{ form.usernameInvalid }}" aria-describedby="invalid-username" value="{{ form.username }}"/>
                     <small id="invalid-username">{{ form.usernameErr }}</small>
                 </label>
+
                 <label>
                     Email
-                    <input type="email" name="email" placeholder="name@mail.com" autocomplete="email"
-                        aria-invalid="{{ form.emailInvalid }}" aria-describedby="invalid-email" value="{{ form.email }}" />
+                    <input type="email" name="email" placeholder="name@example.com" autocomplete="email"
+                        aria-invalid="{{ form.emailInvalid }}" aria-describedby="invalid-email" value="{{ form.email }}"/>
                     <small id="invalid-email">{{ form.emailErr }}</small>
                 </label>
+
                 <label>
                     Password
                     <button class="password-toggle" type="button" tabindex="-1" aria-label="Toggle password visibility"></button>
                     <input type="password" name="password" placeholder="********" autocomplete="new-password"
-                        aria-invalid="{{ form.passwordInvalid }}" aria-describedby="invalid-password" value="{{ form.password }}" />
+                        aria-invalid="{{ form.passwordInvalid }}" aria-describedby="invalid-password" />
                     <small id="invalid-password">{{ form.passwordErr }}</small>
                 </label>
             </fieldset>
+
             <fieldset class="grid">
-                <input type="button" value="Cancel" onclick="window.location.href='/user/register.php'" class="secondary" />
-                <input type="submit" value="Create Account" />
+                <input type="button" value="Cancel" onclick="window.location.href='/user/login.php'" class="secondary" />
+                <input type="submit" value="Register" />
             </fieldset>
+
             <p>Already have an account? <a href="/user/login.php">Login here</a>.</p>
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ form.csrfToken }}" />
         </form>
     {{/content}}
 

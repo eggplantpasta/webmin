@@ -3,6 +3,8 @@
 use Monolog\Handler\RotatingFileHandler;
 use Monolog\Logger;
 use Webmin\App;
+use Webmin\Session;
+use Webmin\User;
 
 $rootDir = __DIR__ . '/..';
 
@@ -61,4 +63,23 @@ if (!is_dir($logDir)) {
 $logger = new Logger('webmin');
 $logger->pushHandler(new RotatingFileHandler($logPath, $logDays, $logLevel));
 
-return new App($config, $logger);
+$app = new App($config, $logger);
+
+if (PHP_SAPI !== 'cli') {
+    $session = new Session();
+    $session->refresh(new User($app->db, $app->logger));
+
+    if (!empty($session->getUser()['must_change_password'])) {
+        $allowedPages = [
+            '/user/edit-account.php',
+            '/user/logout.php',
+        ];
+
+        if (!in_array($_SERVER['SCRIPT_NAME'], $allowedPages, true)) {
+            header('Location: /user/edit-account.php');
+            exit();
+        }
+    }
+}
+
+return $app;
