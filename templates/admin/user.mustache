@@ -1,0 +1,274 @@
+{{< partials/layout}}
+
+    {{$title}}{{ app.name }} • User Detail{{/title}}
+
+    {{$content}}
+        <h1>User Detail • {{ account.username }}</h1>
+
+        {{#temporaryPassword}}
+            <article>
+                <strong>Password reset.</strong>
+                Temporary password:
+                <code>{{ temporaryPassword }}</code>
+            </article>
+        {{/temporaryPassword}}
+
+        <table>
+            <tbody>
+                <tr>
+                    <th scope="row">User ID</th>
+                    <td>{{ account.user_id }}</td>
+                    <td></td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Username</th>
+                    <td>{{ account.username }}</td>
+                    <td></td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Email</th>
+                    <td>{{ account.email }}</td>
+                    <td></td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Password</th>
+                    <td>••••••••</td>
+                    <td>
+                        <form
+                            method="post"
+                            action="/admin/user.php?user_id={{ account.user_id }}"
+                            class="password-reset-form"
+                            data-username="{{ account.username }}"
+                        >
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="{{ csrfToken }}"
+                            >
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="reset_password"
+                            >
+
+                            <button
+                                type="button"
+                                data-action="reset-password"
+                            >
+                                reset
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Balance</th>
+                    <td>
+                        {{ account.balance }}
+                    </td>
+                    <td>
+                        <form
+                            method="post"
+                            action="/admin/user.php?user_id={{ account.user_id }}"
+                        >
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="{{ csrfToken }}"
+                            >
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="update_balance"
+                            >
+
+                            <fieldset role="group">
+                                <input
+                                    type="number"
+                                    name="balance"
+                                    value="{{ account.balance }}"
+                                    min="0"
+                                    step="1"
+                                    required
+                                >
+                                <button type="submit">update</button>
+                            </fieldset>
+                        </form>
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Administrator</th>
+                    <td>
+                        {{#account.admin}}
+                            <span aria-label="Yes">
+                                {{> partials/icons/yes }}
+                            </span>
+                        {{/account.admin}}
+                    </td>
+                    <td>
+                        <form
+                            method="post"
+                            action="/admin/user.php?user_id={{ account.user_id }}"
+                        >
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="{{ csrfToken }}"
+                            >
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="set_admin"
+                            >
+
+                            {{#account.canSetAdmin}}
+                                <input
+                                    type="checkbox"
+                                    role="switch"
+                                    name="admin"
+                                    value="1"
+                                    {{#account.admin}}checked{{/account.admin}}
+                                    onchange="this.form.submit()"
+                                    aria-label="Administrator"
+                                >
+                            {{/account.canSetAdmin}}
+
+                            {{^account.canSetAdmin}}
+                                <input
+                                    type="checkbox"
+                                    role="switch"
+                                    {{#account.admin}}checked{{/account.admin}}
+                                    disabled
+                                    aria-label="Administrator"
+                                >
+                            {{/account.canSetAdmin}}
+                        </form>
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Status</th>
+                    <td>
+                        {{#account.canApprove}}
+                            Pending approval
+                        {{/account.canApprove}}
+
+                        {{#account.isActive}}
+                            Active
+                        {{/account.isActive}}
+
+                        {{#account.canEnable}}
+                            Disabled
+                        {{/account.canEnable}}
+                    </td>
+
+                    <td>
+                        {{#account.canApprove}}
+                            <form
+                                method="post"
+                                action="/admin/user.php?user_id={{ account.user_id }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrfToken }}"
+                                >
+                                <input type="hidden" name="action" value="approve">
+
+                                <button type="submit">approve</button>
+                            </form>
+                        {{/account.canApprove}}
+
+                        {{#account.isActive}}
+                            <form
+                                method="post"
+                                action="/admin/user.php?user_id={{ account.user_id }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrfToken }}"
+                                >
+                                <input type="hidden" name="action" value="disable">
+
+                                <button
+                                    type="submit"
+                                    {{^account.canDisable}}disabled{{/account.canDisable}}
+                                >
+                                    disable
+                                </button>
+                            </form>
+                        {{/account.isActive}}
+
+                        {{#account.canEnable}}
+                            <form
+                                method="post"
+                                action="/admin/user.php?user_id={{ account.user_id }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrfToken }}"
+                                >
+                                <input type="hidden" name="action" value="enable">
+
+                                <button type="submit">enable</button>
+                            </form>
+                        {{/account.canEnable}}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">
+                        Registered<br>
+                        Approved<br>
+                        Disabled
+                    </th>
+                    <td>
+                        {{ account.created_at }}<br>
+                        {{#account.approved_at}}{{ account.approved_at }}{{/account.approved_at}}
+                        {{^account.approved_at}}—{{/account.approved_at}}
+                        <br>
+                        {{#account.disabled_at}}{{ account.disabled_at }}{{/account.disabled_at}}
+                        {{^account.disabled_at}}—{{/account.disabled_at}}
+                    </td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+
+        {{^account.isLastActiveAdmin}}
+            <form
+                method="post"
+                action="/admin/user.php?user_id={{ account.user_id }}"
+                class="user-delete-form"
+                data-username="{{ account.username }}"
+                data-has-bids="{{#account.hasBids}}1{{/account.hasBids}}{{^account.hasBids}}0{{/account.hasBids}}"
+            >
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrfToken }}"
+                >
+                <input type="hidden" name="action" value="delete">
+
+                <button
+                    type="button"
+                    data-action="delete-user"
+                >
+                    {{> partials/icons/delete }}
+                    delete user
+                </button>
+            </form>
+        {{/account.isLastActiveAdmin}}
+        {{> partials/modal-confirm }}
+        {{$scripts}}
+            <script src="/assets/js/users.js"></script>
+        {{/scripts}}
+    {{/content}}
+
+{{/partials/layout}}
