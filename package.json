@@ -1,0 +1,14 @@
+{
+    "name": "webmin",
+    "version": "1.0.0",
+    "private": true,
+    "description": "A minimal PHP/SQLite/Mustache website template.",
+    "devDependencies": {
+        "prettier": "^3.9.8",
+        "prettier-plugin-mustache": "^0.2.2"
+    },
+    "scripts": {
+        "format": "prettier --write \"public/assets/js/**/*.js\" \"templates/**/*.mustache\"",
+        "format-check": "prettier --check \"public/assets/js/**/*.js\" \"templates/**/*.mustache\""
+    }
+}

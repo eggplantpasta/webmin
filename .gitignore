@@ -16,3 +16,5 @@ config/php.ini
 # Development tooling
 .php-cs-fixer.cache
 .phpunit.cache/
+
+node_modules/
