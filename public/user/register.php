@@ -46,7 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // If no errors, proceed with registration logic (e.g., save to database)
     if (empty($user->usernameErr) && empty($user->emailErr) && empty($user->passwordErr)) {
-        $userId = $user->register(autoApprove: true);
+        $userId = $user->register(
+            autoApprove: filter_var(
+                $app->config['app']['auto_approve_users'] ?? false,
+                FILTER_VALIDATE_BOOLEAN
+            )
+        );
 
         if ($userId !== null) {
             header('Location: /user/login.php');

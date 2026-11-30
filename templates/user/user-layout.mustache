@@ -34,12 +34,15 @@
                                 </span>
                             </summary>
                             <ul>
-                            {{#user}}
-                                <li class="webmin-nav-disabled">Login</li>
-                                <li class="webmin-nav-disabled">Register</li>
-                                <li><a href="/user/edit-account.php">Edit account</a></li>
-                                <li><a href="/user/logout.php">Logout</a></li>
-                            {{/user}}
+                                {{#user}}
+                                    <li class="webmin-nav-disabled">Login</li>
+                                    <li class="webmin-nav-disabled">Register</li>
+                                    {{#admin}}
+                                        <li><a href="/admin/users.php">Manage users</a></li>
+                                    {{/admin}}
+                                    <li><a href="/user/edit-account.php">Edit account</a></li>
+                                    <li><a href="/user/logout.php">Logout</a></li>
+                                {{/user}}
                                 {{^user}}
                                     <li><a href="/user/login.php">Login</a></li>
                                     <li><a href="/user/register.php">Register</a></li>

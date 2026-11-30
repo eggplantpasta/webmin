@@ -39,6 +39,7 @@
                     <td>
                         <form
                             method="post"
+                            onsubmit="return confirm('Reset this user’s password?')"
                             action="/admin/user.php?user_id={{ account.user_id }}"
                             class="password-reset-form"
                             data-username="{{ account.username }}"
@@ -55,7 +56,7 @@
                             >
 
                             <button
-                                type="button"
+                                type="submit"
                                 data-action="reset-password"
                             >
                                 reset
@@ -65,46 +66,10 @@
                 </tr>
 
                 <tr>
-                    <th scope="row">Balance</th>
-                    <td>
-                        {{ account.balance }}
-                    </td>
-                    <td>
-                        <form
-                            method="post"
-                            action="/admin/user.php?user_id={{ account.user_id }}"
-                        >
-                            <input
-                                type="hidden"
-                                name="csrf_token"
-                                value="{{ csrfToken }}"
-                            >
-                            <input
-                                type="hidden"
-                                name="action"
-                                value="update_balance"
-                            >
-
-                            <fieldset role="group">
-                                <input
-                                    type="number"
-                                    name="balance"
-                                    value="{{ account.balance }}"
-                                    min="0"
-                                    step="1"
-                                    required
-                                >
-                                <button type="submit">update</button>
-                            </fieldset>
-                        </form>
-                    </td>
-                </tr>
-
-                <tr>
                     <th scope="row">Administrator</th>
                     <td>
                         {{#account.admin}}
-                            <span aria-label="Yes">
+                            <span class="webmin-icon" aria-label="Yes">
                                 {{> partials/icons/yes }}
                             </span>
                         {{/account.admin}}
@@ -244,6 +209,7 @@
         {{^account.isLastActiveAdmin}}
             <form
                 method="post"
+                onsubmit="return confirm('Permanently delete this user?')"
                 action="/admin/user.php?user_id={{ account.user_id }}"
                 class="user-delete-form"
                 data-username="{{ account.username }}"
@@ -257,7 +223,7 @@
                 <input type="hidden" name="action" value="delete">
 
                 <button
-                    type="button"
+                    type="submit"
                     data-action="delete-user"
                 >
                     {{> partials/icons/delete }}

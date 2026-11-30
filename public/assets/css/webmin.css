@@ -5,14 +5,14 @@
 }
 
 /* Webmin CSS */
-header a, header a:visited, 
+header a, header a:visited,
 footer a, footer a:visited{
   text-decoration-color: var(--pico-primary);
 }
 
 header a:hover,  footer a:hover {
   --pico-primary-hover: var(--pico-primary);
-} 
+}
 
 .webmin-highlight {
   color: var(--pico-primary);
@@ -27,7 +27,7 @@ nav .webmin-nav-disabled {
 /* Form styling */
 
 form {
-  margin: 0 auto; 
+  margin: 0 auto;
   max-width: 600px;
 }
 
@@ -56,4 +56,10 @@ label {
 
 input[type="password"] {
     background-image: var(--webmin-icon-eye-closed);
+}
+
+.webmin-icon svg {
+    width: 1.2em;
+    height: 1.2em;
+    flex: 0 0 auto;
 }
