@@ -12,3 +12,7 @@ config/php.ini
 
 # misc
 .DS_Store
+
+# Development tooling
+.php-cs-fixer.cache
+.phpunit.cache/
